@@ -1,0 +1,84 @@
+{
+ "RFSI-res": [
+  {
+   "n_estimators": 871,
+   "max_features": 0.2073014023798411,
+   "min_samples_leaf": 9,
+   "k": 5
+  },
+  {
+   "n_estimators": 606,
+   "max_features": 0.22015736968805993,
+   "min_samples_leaf": 6,
+   "k": 10
+  },
+  {
+   "n_estimators": 382,
+   "max_features": 0.4768870904371474,
+   "min_samples_leaf": 10,
+   "k": 7
+  },
+  {
+   "n_estimators": 853,
+   "max_features": 0.33685950413887483,
+   "min_samples_leaf": 8,
+   "k": 9
+  },
+  {
+   "n_estimators": 245,
+   "max_features": 0.5856781910121202,
+   "min_samples_leaf": 10,
+   "k": 7
+  },
+  {
+   "n_estimators": 819,
+   "max_features": 0.09756988930271412,
+   "min_samples_leaf": 5,
+   "k": 14
+  }
+ ],
+ "LGBM-res": [
+  {
+   "learning_rate": 0.012124420795255947,
+   "num_leaves": 17,
+   "n_estimators": 2000,
+   "min_child_samples": 28,
+   "k": 5
+  },
+  {
+   "learning_rate": 0.031333130025256714,
+   "num_leaves": 55,
+   "n_estimators": 2000,
+   "min_child_samples": 36,
+   "k": 6
+  },
+  {
+   "learning_rate": 0.013012001508816855,
+   "num_leaves": 47,
+   "n_estimators": 2000,
+   "min_child_samples": 11,
+   "k": 5
+  },
+  {
+   "learning_rate": 0.06968265445120653,
+   "num_leaves": 32,
+   "n_estimators": 2000,
+   "min_child_samples": 29,
+   "k": 5
+  },
+  {
+   "learning_rate": 0.011148054464163022,
+   "num_leaves": 45,
+   "n_estimators": 2000,
+   "min_child_samples": 48,
+   "k": 11
+  },
+  {
+   "learning_rate": 0.007285572143561242,
+   "num_leaves": 59,
+   "n_estimators": 2000,
+   "min_child_samples": 14,
+   "k": 9
+  }
+ ]
+}

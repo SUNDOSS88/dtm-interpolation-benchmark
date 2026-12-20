@@ -1,0 +1,56 @@
+{
+ "fine": {
+  "reference": "TPS-GCV",
+  "n_runs": 648,
+  "n_windows": 18,
+  "failed": 0,
+  "best_ml": "GP",
+  "best_ml_ratio": 1.013338860105183,
+  "best_ml_ci": [
+   0.9865108975536329,
+   1.0380711478449682
+  ]
+ },
+ "coarse": {
+  "reference": "TPS",
+  "n_runs": 720,
+  "n_windows": 9,
+  "failed": 0,
+  "best_ml": "GP",
+  "best_ml_ratio": 1.0210722296846864,
+  "best_ml_ci": [
+   0.9991616476256863,
+   1.0410781950322214
+  ]
+ },
+ "mixed_model": {
+  "llf": -4211.992786349772,
+  "n_obs": 21888,
+  "converged": true,
+  "region_var": 1.673552572860353,
+  "window_var": 0.06610144441991955
+ },
+ "rq2_method_x_resolution": {
+  "LR": 1058.9930577345658,
+  "df": 15,
+  "p": 3.026291840455503e-216
+ },
+ "rq2_method_x_terrain_fine": {
+  "LR": 1477.4771389676025,
+  "df": 75,
+  "p": 3.4564809014779833e-259
+ },
+ "window_permutation_tests": {
+  "method_x_terrain_fine": {
+   "n_windows": 18,
+   "stat": 14.923761085135618,
+   "p": 9.999000099990002e-05
+  },
+  "method_x_resolution": {
+   "n_windows": 27,
+   "stat": 0.7293356478389568,
+   "p": 0.020897910208979104,
+   "note": "reference may differ between resolutions"
+  }
+ }
+}

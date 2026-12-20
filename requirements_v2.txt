@@ -1,0 +1,15 @@
+# Packages for the version-2 experiments (scripts/run_v2.py, stats_v2.py, figures_v2.py).
+# The cloud runs of 18-19 December 2026 installed these packages without pins on a
+# python:3.12 image; the versions below are what the same install command resolved
+# on 20 December 2026. Statistics and figures were produced with statsmodels 0.15.0.
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.10.0
+lightgbm==4.7.0
+metpy==1.7.1
+pandas==3.1.2
+matplotlib==3.11.2
+PyYAML==6.0.5
+statsmodels==0.15.0
+huggingface_hub
+pytest

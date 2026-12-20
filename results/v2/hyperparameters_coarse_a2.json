@@ -1,0 +1,205 @@
+{
+ "scale": "coarse",
+ "selected": {
+  "IDW": {
+   "power": 3.47768577512671,
+   "k": 23
+  },
+  "TPS": {
+   "smoothing": 0.0
+  },
+  "RST": {
+   "tension": 73.94012969646425,
+   "smoothing": 0.07868374591512095
+  },
+  "OK": {
+   "family": "exponential",
+   "angle": 91.04019500726194,
+   "ratio": 1.4774178016072417
+  },
+  "GP": {
+   "nu": 0.5
+  },
+  "RF-XY": {
+   "n_estimators": 527,
+   "max_features": 0.8082812616704773,
+   "min_samples_leaf": 1
+  },
+  "RFSI": {
+   "n_estimators": 637,
+   "max_features": 0.40844184419226637,
+   "min_samples_leaf": 5,
+   "k": 8
+  },
+  "LGBM": {
+   "learning_rate": 0.02605487310323681,
+   "num_leaves": 38,
+   "n_estimators": 2000,
+   "min_child_samples": 16,
+   "k": 9
+  },
+  "UK": {
+   "family": "matern15",
+   "angle": 120.62748591361361,
+   "ratio": 1.6033122542114175
+  },
+  "RFSI-res": {
+   "n_estimators": 871,
+   "max_features": 0.2073014023798411,
+   "min_samples_leaf": 9,
+   "k": 5
+  },
+  "LGBM-res": {
+   "learning_rate": 0.012124420795255947,
+   "num_leaves": 17,
+   "n_estimators": 2000,
+   "min_child_samples": 28,
+   "k": 5
+  }
+ },
+ "classical_dev_mean_rmse": {
+  "IDW": 56.46090293853501,
+  "TPS": 51.224021027854995,
+  "RST": 51.29111908617685,
+  "OK": 52.59849662864921,
+  "UK": 53.36168024124792,
+  "NN": 69.65331110671617,
+  "TIN": 54.228463386624554,
+  "NatN": 53.83551782012308,
+  "TPS-GCV": 52.28959413692585
+ },
+ "reference": "TPS",
+ "log": [
+  {
+   "family": "TPS",
+   "round": 0,
+   "best": {
+    "smoothing": 0.0
+   },
+   "mean_rmse": 51.224021027854995,
+   "boundary": {}
+  },
+  {
+   "family": "RFSI-res",
+   "round": 0,
+   "best": {
+    "n_estimators": 871,
+    "max_features": 0.2073014023798411,
+    "min_samples_leaf": 9,
+    "k": 5
+   },
+   "mean_rmse": 57.11505525145339,
+   "boundary": {
+    "max_features": "low",
+    "k": "low"
+   },
+   "extended_space": {
+    "n_estimators": [
+     "int",
+     "200",
+     "1000",
+     "100",
+     "2000"
+    ],
+    "max_features": [
+     "uni",
+     "0.05",
+     "1.0",
+     "0.05",
+     "1.0"
+    ],
+    "min_samples_leaf": [
+     "int",
+     "1",
+     "10",
+     "1",
+     "40"
+    ],
+    "k": [
+     "int",
+     "2",
+     "32",
+     "2",
+     "64"
+    ]
+   }
+  },
+  {
+   "family": "RFSI-res",
+   "round": 1,
+   "best": {
+    "n_estimators": 871,
+    "max_features": 0.2073014023798411,
+    "min_samples_leaf": 9,
+    "k": 5
+   },
+   "mean_rmse": 57.11505525145339,
+   "boundary": {}
+  },
+  {
+   "family": "LGBM-res",
+   "round": 0,
+   "best": {
+    "learning_rate": 0.06968265445120653,
+    "num_leaves": 32,
+    "n_estimators": 2000,
+    "min_child_samples": 29,
+    "k": 5
+   },
+   "mean_rmse": 57.79906289215517,
+   "boundary": {
+    "k": "low"
+   },
+   "extended_space": {
+    "learning_rate": [
+     "log",
+     "0.005",
+     "0.1",
+     "0.001",
+     "0.3"
+    ],
+    "num_leaves": [
+     "int",
+     "8",
+     "64",
+     "4",
+     "256"
+    ],
+    "n_estimators": [
+     "cat",
+     "[2000]"
+    ],
+    "min_child_samples": [
+     "int",
+     "5",
+     "50",
+     "2",
+     "200"
+    ],
+    "k": [
+     "int",
+     "2",
+     "32",
+     "2",
+     "64"
+    ]
+   }
+  },
+  {
+   "family": "LGBM-res",
+   "round": 1,
+   "best": {
+    "learning_rate": 0.012124420795255947,
+    "num_leaves": 17,
+    "n_estimators": 2000,
+    "min_child_samples": 28,
+    "k": 5
+   },
+   "mean_rmse": 57.477349772384734,
+   "boundary": {}
+  }
+ ],
+ "n_dev_runs": 48,
+ "configs_per_family": 20,
+ "replaced_from": "hyperparameters_coarse.json"
+}

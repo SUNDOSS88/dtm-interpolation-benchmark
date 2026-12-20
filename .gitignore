@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+results/v2_smoke/
+manuscript/latex/main.tex
+manuscript/latex/*.aux
+manuscript/latex/*.log
+manuscript/latex/*.out
+manuscript/latex/*.bbl
+manuscript/latex/*.blg
+manuscript/latex/*.fls
+manuscript/latex/*.fdb_latexmk

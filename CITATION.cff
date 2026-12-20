@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this benchmark, please cite it as below."
+title: "DTM interpolation benchmark: machine-learning and classical interpolators on lidar terrain"
+type: software
+license: MIT
+authors:
+  - family-names: AlMahadeen
+    given-names: Sundoss
+    orcid: "https://orcid.org/0009-0000-3666-6136"
+    affiliation: "Department of Civil Engineering, Faculty of Engineering, Mutah University, Karak, Jordan"
+    email: sundoss.radi@mutah.edu.jo
+date-released: 2026-12-20
+version: "1.0.0"
+keywords:
+  - digital terrain model
+  - spatial interpolation
+  - random forest spatial interpolation
+  - Gaussian process
+  - thin-plate spline
+  - benchmark

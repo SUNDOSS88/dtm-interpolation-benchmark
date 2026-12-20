@@ -1,0 +1,219 @@
+{
+ "scale": "fine",
+ "selected_by_n": {
+  "100": {
+   "GP": {
+    "nu": 1.5
+   },
+   "IDW": {
+    "power": 2.577450530035745,
+    "k": 10
+   },
+   "LGBM": {
+    "learning_rate": 0.03678615630173376,
+    "num_leaves": 31,
+    "n_estimators": 2000,
+    "min_child_samples": 9,
+    "k": 8
+   },
+   "LGBM-res": {
+    "learning_rate": 0.06968265445120653,
+    "num_leaves": 32,
+    "n_estimators": 2000,
+    "min_child_samples": 29,
+    "k": 5
+   },
+   "OK": {
+    "family": "exponential",
+    "angle": 91.04019500726194,
+    "ratio": 1.4774178016072417
+   },
+   "RF-XY": {
+    "n_estimators": 527,
+    "max_features": 0.8082812616704773,
+    "min_samples_leaf": 1
+   },
+   "RFSI": {
+    "n_estimators": 637,
+    "max_features": 0.40844184419226637,
+    "min_samples_leaf": 5,
+    "k": 8
+   },
+   "RFSI-res": {
+    "n_estimators": 606,
+    "max_features": 0.22015736968805993,
+    "min_samples_leaf": 6,
+    "k": 10
+   },
+   "RST": {
+    "tension": 7.178946910979978,
+    "smoothing": 0.004892956333086729
+   },
+   "TPS": {
+    "smoothing": 9.491777730623403e-05
+   },
+   "UK": {
+    "family": "matern15",
+    "angle": 81.5240399293993,
+    "ratio": 1.4171475835142422
+   }
+  },
+  "400": {
+   "GP": {
+    "nu": 1.5
+   },
+   "IDW": {
+    "power": 2.5454610889670555,
+    "k": 25
+   },
+   "LGBM": {
+    "learning_rate": 0.013472673163893696,
+    "num_leaves": 8,
+    "n_estimators": 2000,
+    "min_child_samples": 8,
+    "k": 26
+   },
+   "LGBM-res": {
+    "learning_rate": 0.011220339281290266,
+    "num_leaves": 28,
+    "n_estimators": 2000,
+    "min_child_samples": 11,
+    "k": 29
+   },
+   "OK": {
+    "family": "exponential",
+    "angle": 91.04019500726194,
+    "ratio": 1.4774178016072417
+   },
+   "RF-XY": {
+    "n_estimators": 527,
+    "max_features": 0.8082812616704773,
+    "min_samples_leaf": 1
+   },
+   "RFSI": {
+    "n_estimators": 993,
+    "max_features": 0.6229577524183335,
+    "min_samples_leaf": 6,
+    "k": 29
+   },
+   "RFSI-res": {
+    "n_estimators": 651,
+    "max_features": 0.5831818407116214,
+    "min_samples_leaf": 3,
+    "k": 29
+   },
+   "RST": {
+    "tension": 73.94012969646425,
+    "smoothing": 0.07868374591512095
+   },
+   "TPS": {
+    "smoothing": 4.061314258730756e-05
+   },
+   "UK": {
+    "family": "matern15",
+    "angle": 81.5240399293993,
+    "ratio": 1.4171475835142422
+   }
+  },
+  "1600": {
+   "GP": {
+    "nu": 1.5
+   },
+   "IDW": {
+    "power": 3.759550481611835,
+    "k": 32
+   },
+   "LGBM": {
+    "learning_rate": 0.02010306732743165,
+    "num_leaves": 38,
+    "n_estimators": 2000,
+    "min_child_samples": 26,
+    "k": 16
+   },
+   "LGBM-res": {
+    "learning_rate": 0.012835655879979079,
+    "num_leaves": 12,
+    "n_estimators": 2000,
+    "min_child_samples": 24,
+    "k": 32
+   },
+   "OK": {
+    "family": "exponential",
+    "angle": 91.04019500726194,
+    "ratio": 1.4774178016072417
+   },
+   "RF-XY": {
+    "n_estimators": 527,
+    "max_features": 0.8082812616704773,
+    "min_samples_leaf": 1
+   },
+   "RFSI": {
+    "n_estimators": 325,
+    "max_features": 0.9250773360473856,
+    "min_samples_leaf": 10,
+    "k": 29
+   },
+   "RFSI-res": {
+    "n_estimators": 325,
+    "max_features": 0.5025156645685455,
+    "min_samples_leaf": 6,
+    "k": 31
+   },
+   "RST": {
+    "tension": 73.94012969646425,
+    "smoothing": 0.07868374591512095
+   },
+   "TPS": {
+    "smoothing": 2.9278107827917845e-06
+   },
+   "UK": {
+    "family": "matern15",
+    "angle": 81.5240399293993,
+    "ratio": 1.4171475835142422
+   }
+  }
+ },
+ "dev_mean_rmse_by_n": {
+  "100": {
+   "GP": 1.2378617703938748,
+   "IDW": 2.1332816409582125,
+   "LGBM": 2.4860842783920303,
+   "LGBM-res": 2.119697651762773,
+   "OK": 1.3368490697311035,
+   "RF-XY": 3.7018507958577267,
+   "RFSI": 2.310136747941012,
+   "RFSI-res": 2.022747630808094,
+   "RST": 1.4281133990291608,
+   "TPS": 1.2217483719066442,
+   "UK": 1.2680011416249302
+  },
+  "400": {
+   "GP": 0.7158547228792398,
+   "IDW": 1.4570259792753477,
+   "LGBM": 1.5420900482469861,
+   "LGBM-res": 1.3675921346474402,
+   "OK": 0.7905418136220499,
+   "RF-XY": 2.2236637716799117,
+   "RFSI": 1.591738293629045,
+   "RFSI-res": 1.380222129881585,
+   "RST": 0.8862866444186307,
+   "TPS": 0.6853660612892809,
+   "UK": 0.745621702353925
+  },
+  "1600": {
+   "GP": 0.5557151572403386,
+   "IDW": 1.1290045761003877,
+   "LGBM": 1.1237344444594763,
+   "LGBM-res": 1.1052860382887488,
+   "OK": 0.5836661533461935,
+   "RF-XY": 1.514730579320041,
+   "RFSI": 1.4254947790237296,
+   "RFSI-res": 1.1049511374543834,
+   "RST": 0.6417986970444128,
+   "TPS": 0.5090047287395824,
+   "UK": 0.5394028590343114
+  }
+ },
+ "n_dev_runs": 72,
+ "rule": "lowest development mean RMSE at that density among the configurations of the development search"
+}

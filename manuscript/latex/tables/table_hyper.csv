@@ -1,0 +1,23 @@
+scale,family,selected
+fine,IDW,"power = 2.91, k = 21"
+fine,TPS,smoothing = 4.06e-05
+fine,RST,"tension = 25.4, smoothing = 0.75"
+fine,OK,"family = exponential, angle = 91, ratio = 1.48"
+fine,GP,nu = 1.5
+fine,RF-XY,"n_estimators = 527, max_features = 0.808, min_samples_leaf = 1"
+fine,RFSI,"n_estimators = 857, max_features = 0.319, min_samples_leaf = 2, k = 26"
+fine,LGBM,"learning_rate = 0.0368, num_leaves = 31, n_estimators = 2000, min_child_samples = 9, k = 8"
+fine,UK,"family = matern15, angle = 81.5, ratio = 1.42"
+fine,RFSI-res,"n_estimators = 606, max_features = 0.22, min_samples_leaf = 6, k = 10"
+fine,LGBM-res,"learning_rate = 0.0118, num_leaves = 37, n_estimators = 2000, min_child_samples = 17, k = 12"
+coarse,IDW,"power = 3.48, k = 23"
+coarse,TPS,smoothing = 0
+coarse,RST,"tension = 73.9, smoothing = 0.0787"
+coarse,OK,"family = exponential, angle = 91, ratio = 1.48"
+coarse,GP,nu = 0.5
+coarse,RF-XY,"n_estimators = 527, max_features = 0.808, min_samples_leaf = 1"
+coarse,RFSI,"n_estimators = 637, max_features = 0.408, min_samples_leaf = 5, k = 8"
+coarse,LGBM,"learning_rate = 0.0261, num_leaves = 38, n_estimators = 2000, min_child_samples = 16, k = 9"
+coarse,UK,"family = matern15, angle = 121, ratio = 1.6"
+coarse,RFSI-res,"n_estimators = 871, max_features = 0.207, min_samples_leaf = 9, k = 5"
+coarse,LGBM-res,"learning_rate = 0.0121, num_leaves = 17, n_estimators = 2000, min_child_samples = 28, k = 5"

@@ -1,0 +1,371 @@
+\documentclass[review,12pt,authoryear]{elsarticle}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{lineno}
+\linenumbers
+\usepackage{etoolbox}
+\AtBeginEnvironment{table}{\linespread{1}\selectfont}
+\setlength{\emergencystretch}{2em}
+\graphicspath{{../../results/figures_v2/}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\journal{Computers \& Geosciences}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Do machine-learning interpolators improve digital terrain models built from sparse survey points? An open benchmark on lidar terrain in six landscapes}
+
+\author{Sundoss AlMahadeen\corref{cor1}}
+\ead{sundoss.radi@mutah.edu.jo}
+\cortext[cor1]{Corresponding author. ORCID: 0009-0000-3666-6136}
+\affiliation{organization={Department of Civil Engineering, Faculty of Engineering, Mutah University},
+            city={Karak},
+            postcode={61710},
+            country={Jordan}}
+
+\begin{abstract}
+Random forest spatial interpolation (RFSI), gradient boosting and Gaussian processes are offered as alternatives to splines and kriging, but whether they build better digital terrain models (DTMs) from sparse survey points has not been tested fairly on real bare-earth terrain. We present an open benchmark for this. Sixteen interpolators were compared on 500\,m $\times$ 500\,m windows cut from public 1\,m lidar DTMs in six landscapes (6 for tuning, 18 for testing), and on a coarse 3 arc-second surface. Sample heights were read at continuous coordinates under random, rotated-grid, profile and curvature-weighted designs with 100--1600 points per window. Methods were tuned by random search on development windows only and scored on held-out windows. The reference was a thin-plate spline with smoothing chosen for each sample by generalised cross-validation, added after an error in the spline smoothing was corrected. No learner beat it on lidar. A Gaussian process had a geometric-mean RMSE ratio of 1.013 (95\% cluster-bootstrap interval 0.987--1.038; Holm-adjusted Wilcoxon $p=0.14$ over 18 windows) and, like kriging with likelihood-estimated covariance, was equivalent to the spline within $\pm5\%$. The tree ensembles had 38--87\% higher RMSE (window-level $p<0.001$) and were behind in five of six landscapes. A residual target cut this gap by a quarter to a third; per-sample tuning did not cut it further, and trees that corrected the spline itself came within 1\% of it (1.007--1.010) without beating it. The size of the ratios differed between landscapes (permutation test, $p<0.001$): in near-flat lowland with ditches, most local methods beat the spline by a few millimetres. For DTM production from survey points, a spline with cross-validated smoothing is a strong, cheap default; code, terrain windows and all run-level results are released.
+\end{abstract}
+
+\begin{keyword}
+digital terrain model \sep spatial interpolation \sep random forest spatial interpolation \sep Gaussian process \sep thin-plate spline \sep benchmark
+\end{keyword}
+
+\end{frontmatter}
+
+\section{Introduction}\label{sec:intro}
+
+Many digital terrain models (DTMs) are still built from a few hundred to a few thousand measured points: total-station or GNSS detail surveys, channel cross-sections and check-point networks that are later gridded. The accuracy of such a DTM depends on where the points are taken, how many there are and which interpolator turns them into a surface. The interpolators offered by surveying and GIS software were settled decades ago: inverse distance weighting \citep{Shepard1968}, triangulation, kriging \citep{Matheron1963} and splines \citep{MitasMitasova1988,HutchinsonGessler1994}. Comparisons usually rank splines or radial basis functions among the most accurate and inverse distance weighting among the least \citep{Aguilar2005,Erdogan2009,Habib2020}, with the best method changing with landform \citep{Chaplot2006}.
+
+A second family has since appeared. Random forests and gradient boosting \citep{Breiman2001,Friedman2001} were first used for spatial prediction with covariates \citep{Li2011} and later as interpolators in their own right, with the sample geometry encoded as features: buffer distances \citep{Hengl2018}, Euclidean distance fields \citep{Behrens2018}, or the heights and distances of the nearest observations in random forest spatial interpolation, RFSI \citep{Sekulic2020}. Learned models have also been used to speed up kriging \citep{BaiTahmasebi2021} and to interpolate sparse altimetry \citep{TianShan2025}. They need no variogram and adapt to non-stationarity, but whether they give better DTMs from a single survey, with no covariates and no dense training terrain, is untested. Most comparisons use environmental variables rather than bare-earth height, tune the classical baselines lightly, and evaluate by random cross-validation on spatially dependent data, which flatters flexible learners \citep{Roberts2017,Meyer2019,Ploton2020,Mila2022}.
+
+This paper builds a benchmark for that question. It asks whether any machine-learning interpolator gives a more accurate DTM than the best classical interpolator when both are tuned with the same budget and judged on windows not used for tuning, whether the answer depends on terrain and on the resolution of the source surface, and which features carry the accuracy of RFSI.
+
+The contribution is a benchmark and its findings, not a new interpolator. (1)~An open, reproducible benchmark for DTM interpolation from survey points: 24 lidar windows from six landscapes in three countries with checksums, four survey designs at continuous coordinates, and spatially disjoint tuning and test windows (Sections~\ref{sec:data} and~\ref{sec:methods}). (2)~A comparison of sixteen interpolators, including a Gaussian process, LightGBM, RFSI, RFSI with kriged residuals and tree learners trained on residuals from a local surface, against tuned classical methods and a thin-plate spline that sets its own smoothing by generalised cross-validation (Section~\ref{sec:results}). (3)~Inference with the window, not the run, as the unit, including tests of the dependence of the ranking on terrain (Section~\ref{sec:stats}). Code, terrain windows and every run-level result are public.
+
+\section{Related work}\label{sec:related}
+
+\paragraph{Classical DTM interpolation}
+The classical interpolators trade smoothness against fidelity. Inverse distance weighting is exact and local but leaves bull's-eye artefacts around isolated points \citep{Shepard1968}. Linear interpolation on a Delaunay triangulation is exact and fast; natural-neighbour interpolation removes the derivative jumps inside the convex hull \citep{Sambridge1995}. The thin-plate spline penalises curvature, and the regularised spline with tension moves the surface between a membrane and a plate \citep{MitasMitasova1988,MitasovaMitas1993}; spline smoothing can be set from the data by generalised cross-validation \citep{CravenWahba1979}, as in the drainage-enforced gridding widely used for DEMs \citep{Hutchinson1989}, and robust variants resist outliers \citep{ChenLi2012}. Kriging is the best linear unbiased predictor under a variogram fitted to the data \citep{Matheron1963,Cressie1985}, and a thin-plate spline is a kriging predictor with a particular generalised covariance \citep{Dubrule1984,HutchinsonGessler1994}.
+
+\paragraph{What earlier comparisons found}
+Studies that resample real terrain find that DTM error depends more on landform and sample density than on the choice among reasonable interpolators \citep{Aguilar2005,Chaplot2006,Guo2010}, and that the ranking can change with terrain \citep{Chaplot2006}. Radial basis functions and splines are often the most accurate \citep{Aguilar2005,Erdogan2009} and IDW often the least \citep{Aguilar2005,Habib2020}, in line with broader reviews of spatial interpolation \citep{LiHeap2014}. For lidar DEMs, error grows with slope and with the spacing of ground returns \citep{BaterCoops2009}, and interpolation also changes derived quantities such as roughness \citep{Chen2022}.
+
+\paragraph{Machine-learning interpolators}
+Random forests with buffer distances performed close to model-based geostatistics on several environmental data sets \citep{Hengl2018}; RFSI replaced the buffers with the heights and distances of the nearest observations and mostly outperformed both them and regression kriging on precipitation and temperature \citep{Sekulic2020}; and random forests with kriged residuals were among the best predictors of seabed sediment properties \citep{Li2011}. Gaussian-process regression \citep{WilliamsRasmussen1996} is both a kernel learner and a kriging predictor. Multiple-point statistics can add detail to coarse DEMs \citep{Hu2024}, and learned interpolators of sparse altimetry need dense training terrain \citep{TianShan2025}, which a single survey does not provide.
+
+\paragraph{Evaluation practice}
+Random splits of spatially dependent data place test locations next to training locations and overstate the accuracy of flexible models, so spatially blocked validation is recommended \citep{Roberts2017,Ploton2020,Mila2022}, although map accuracy is best judged on independent data, as done here with held-out windows \citep{Wadoux2021}. Coordinates as features can let a learner memorise the sample \citep{Meyer2019}. Consensus recommendations for machine-learning-based science ask for leakage checks, appropriate baselines and a stated unit of analysis \citep{Kapoor2024}.
+
+Table~\ref{tab:literature} places this study among the closest work. To our knowledge, no comparison has tested RFSI-type learners and a Gaussian process against fully tuned classical interpolators on real bare-earth lidar terrain of several types, with survey-style sampling, held-out windows and window-level inference.
+
+\begin{table}[!htbp]
+\centering
+\caption{Position of this study among closely related work. ML: machine learning; CV: cross-validation.}\label{tab:literature}
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.4cm}LLL}
+\toprule
+Study & Data, methods and protocol & Main finding & Relation to this study\\
+\midrule
+\citet{Aguilar2005} & photogrammetric points, several landforms; radial basis functions, IDW and others; factorial design & error depends most on morphology, then density; one radial basis function best on most landforms & motivates terrain classes and spline baselines\\
+\citet{Chaplot2006} & six field sites; IDW, kriging, splines at several densities & best method changes with landform and density & motivates density levels and terrain interaction\\
+\citet{BaterCoops2009} & lidar ground returns, forested terrain; seven interpolators & error grows with slope and return spacing & lidar DTM error context\\
+\citet{Li2011} & seabed sediments; random forest, SVM, kriging and hybrids & random forest with kriged residuals among the best & motivates the RFSI-RK hybrid\\
+\citet{Hengl2018} & environmental variables; random forest with buffer distances; CV & comparable to model-based geostatistics & tree learners as interpolators\\
+\citet{Meyer2019} & remote sensing; spatial versus random CV & coordinates as features overfit & motivates the coordinates-only learner\\
+\citet{Sekulic2020} & precipitation and temperature; RFSI; CV & nearest-observation features mostly beat regression kriging & ML method evaluated here\\
+\citet{Chen2022} & lidar terrain; several interpolators and densities & interpolation alters roughness; best method varies by site & motivates analysis by terrain\\
+This study & 1\,m lidar DTMs, six landscapes, 24 windows, plus a 3 arc-second surface; 16 interpolators; four survey designs; equal tuning on development windows; held-out windows & see Section~\ref{sec:results} & ---\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Data}\label{sec:data}
+
+\subsection{Lidar bare-earth terrain}
+The main data are public bare-earth lidar DTMs. Four landscapes come from the 1\,m products of the US 3D Elevation Program (3DEP), whose vertical accuracy has been assessed systematically \citep{StokerMiller2022}: an agricultural plain in Illinois (flat), loess hills in Iowa (rolling), dissected Appalachian terrain in West Virginia (mountainous) and a built-up area near Denver (urban; ground under buildings filled by the producer). Two come from European products resampled from 0.5\,m to 1\,m by block mean: swissALTI3D in the Swiss Alps (alpine) and the Dutch AHN DTM (lowland polder). Table~\ref{tab:windows} gives the sources and the slope and relief of the windows.
+
+From each landscape, four non-overlapping 500\,m $\times$ 500\,m windows (250\,000 nodes) were cut by a rule fixed before any interpolation: the first windows in raster order with no void cell and a mean slope in the class range, which was 0--2$^\circ$ (flat), 2--8$^\circ$ (rolling), at least 15$^\circ$ (mountainous), at least 20$^\circ$ (alpine), 0--1$^\circ$ (lowland) and unrestricted (urban). The first window of each landscape was used for tuning only and the other three for testing: 6 development and 18 test windows. Because AHN marks water and ditches as voids and the first Swiss block held only three windows, both source blocks were enlarged with adjacent tiles in a fixed order before any interpolation. Fig.~\ref{fig:windows} shows one test window per landscape; the source, coordinates and SHA-256 checksum of every window are released with the code.
+
+\begin{table}[!htbp]
+\centering
+\caption{Lidar landscapes. Slope is the window mean; relief is the height range within a 500\,m window; ranges are over the four windows of each landscape.}\label{tab:windows}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lllcc}
+\toprule
+Landscape & Source product & CRS & Mean slope ($^\circ$) & Relief (m)\\
+\midrule
+\input{tables/table_windows.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig1_test_windows.pdf}
+\caption{One test window from each landscape (500\,m $\times$ 500\,m), shown as a hillshade with height above the window minimum. Axes in metres. The panels are 4\,m block means made for display; all experiments used the 1\,m data.}\label{fig:windows}
+\end{figure}
+
+\subsection{Coarse elevation surface}
+To see whether the conclusions depend on resolution, the comparison was repeated on the 3 arc-second Jacksboro fault surface distributed with the matplotlib library. Its provenance is otherwise undocumented, so it serves only as a coarse, smooth contrast. It was split into 12 tiles of 100 $\times$ 100 nodes, three for development and nine for testing, and its results are reported beside, not pooled with, the lidar results.
+
+\section{Methods}\label{sec:methods}
+
+\subsection{Survey sampling designs}
+Sample points were placed at continuous coordinates and their heights bilinearly interpolated from the reference DTM. Four designs were used (Fig.~\ref{fig:designs}). \emph{Random}: uniform over the window. \emph{Grid}: a square lattice with random rotation and offset, thinned at random to $n$ points. \emph{Profile}: six parallel lines at a random orientation, with points allotted in proportion to line length and jittered along the line by up to a quarter of the step. \emph{Feature}: nodes drawn with probability proportional to $1+|\kappa|/\overline{|\kappa|}$, where $\kappa$ is the profile curvature of the reference DTM after Gaussian smoothing over 3 cells (lidar) or 1 cell (coarse), then jittered within the cell (the protocol wrote $1+|\kappa|$; normalising removes the dependence on height units). This imitates a detail survey that concentrates on breaks of slope, in idealised form, since it uses the reference surface. Densities were 100, 400 and 1600 points per lidar window (mean spacing about 50, 25 and 12.5\,m) and 50, 100, 200 and 400 per coarse tile, with three seeds per lidar and five per coarse configuration: 648 lidar runs and 720 coarse runs.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2_sampling_designs.pdf}
+\caption{The four sampling designs with 400 points on the mountainous test window of Fig.~\ref{fig:windows}.}\label{fig:designs}
+\end{figure}
+
+\subsection{Validation nodes}
+In each run, 20\,000 grid nodes were drawn at random among the nodes at least one grid spacing from every sample point (all such nodes on the 10\,000-node coarse tiles). The primary outcome was the root-mean-square error of height, RMSE$_z$, over the \emph{interior} validation nodes, those inside the convex hull of the sample and at least one spacing from its boundary, which removes extrapolation at window edges. A median of 92\% of drawn nodes were interior in the lidar runs (range 68--99\%). Secondary outcomes were RMSE$_z$ over all nodes, mean absolute error, 95th percentile of absolute error and mean error (Appendix Table~\ref{tab:secondary}), and fit and prediction time.
+
+\subsection{Interpolators}
+Sixteen methods were compared.
+
+\emph{Classical.} Nearest neighbour (NN); inverse distance weighting (IDW) over the $k$ nearest points with power $p$ \citep{Shepard1968}; linear interpolation on the Delaunay triangulation (TIN); natural neighbour (NatN; Sibson weights, \citealp{Sambridge1995}); thin-plate spline (TPS) with linear drift and a smoothing parameter $\lambda$ added to the diagonal of the kernel matrix computed on coordinates scaled to unit window size, with $\lambda$ tuned once per resolution; a thin-plate spline whose $\lambda$ is chosen for each sample by generalised cross-validation (TPS-GCV), minimising $n\,\lVert(\mathbf{I}-\mathbf{H}_\lambda)\mathbf{z}\rVert^2/\operatorname{tr}(\mathbf{I}-\mathbf{H}_\lambda)^2$ over 37 values from $10^{-9}$ to 1 \citep{CravenWahba1979}; regularised spline with tension (RST) with tension $\varphi$ and smoothing $s$ \citep{MitasovaMitas1993}, whose basis function is
+\begin{equation}
+R(r) = -\left[E_1\!\left(\rho\right) + \ln \rho + C_E\right], \qquad \rho = \left(\varphi r/2\right)^2,
+\end{equation}
+with $E_1$ the exponential integral and $C_E$ Euler's constant; ordinary kriging (OK) and universal kriging with a linear drift (UK). For both, the variogram family (spherical, exponential, Gaussian or Mat\'ern $\nu=3/2$) and a geometric anisotropy (angle and ratio) were hyperparameters, and nugget, sill and range were fitted to each sample by least squares on binned semivariances weighted by pair counts, a simplification of \citet{Cressie1985}. TPS-GCV needs no development data and represents what a practitioner without tuning windows can do.
+
+\emph{Machine learning.} A Gaussian process (GP) with a constant times Mat\'ern kernel with separate length scales in $x$ and $y$ plus white noise, fitted by maximum marginal likelihood on unit-scaled coordinates \citep{WilliamsRasmussen1996}, with smoothness $\nu\in\{0.5,1.5,2.5\}$ as hyperparameter; a random forest on coordinates only (RF-XY), the control discussed by \citet{Meyer2019}; RFSI \citep{Sekulic2020}; LightGBM \citep{Ke2017} on the RFSI features, with early stopping on an inner 10\% split (at most 2000 rounds) and refitting on all points; RFSI with residual kriging (RFSI-RK), in which the out-of-bag residuals of the forest (in-bag residuals are shrunk towards zero) were kriged with an exponential variogram and added back, following \citet{Li2011}; and RFSI and LightGBM trained to predict the difference between the height and a local IDW estimate from the $k$ nearest points (RFSI-res, LGBM-res), which gives the trees a smooth base surface to correct.
+
+The learner features for a location $\mathbf{x}$ formed six groups: the coordinates; the heights of the $k$ nearest sample points with their mean and standard deviation; their distances with their mean; their offsets $(\Delta x_i,\Delta y_i)$; the IDW estimate from them; and a least-squares plane through them (height at $\mathbf{x}$, residual standard deviation, gradient magnitude). \citet{Sekulic2020} use the first three; the others were added because terrain is anisotropic and locally planar. In training, each point was excluded from its own neighbour set.
+
+\subsection{Tuning}
+Each tunable family received the same budget: 20 configurations drawn by random search from ranges fixed in the protocol (IDW power 1--4 and $k$ 4--32; TPS $\lambda$ 0 or $10^{-8}$--1, log scale; RST tension 1--100 and smoothing 0--1; kriging family, angle 0--180$^\circ$ and ratio 1--4; forest size 200--1000, feature fraction 0.2--1, minimum leaf 1--10 and $k$ 4--32; LightGBM learning rate 0.005--0.1, leaves 8--64, minimum child samples 5--50 and $k$ 4--32). The Gaussian process has three discrete options, all tried. Each configuration was scored by the mean interior RMSE$_z$ over all development runs at that resolution (every development window, design and density, one seed: 72 lidar and 48 coarse runs). If a selected value fell within 5\% of the edge of its range (the protocol said ``on the edge''), the range was extended once by half its width and 20 more configurations were drawn; this gave LightGBM and RFSI-res on lidar and RFSI-res and LGBM-res on the coarse surface 40 configurations. RFSI-RK used the RFSI hyperparameters. The classical method with the lowest development RMSE$_z$ became the reference: TPS-GCV on lidar (0.803\,m against 0.806\,m for the tuned TPS) and the tuned TPS on the coarse surface. Hyperparameters were fixed across densities and designs; a density-specific variant is a sensitivity analysis (Section~\ref{sec:sens-methods}). Table~\ref{tab:hyper} gives the selected values.
+
+\begin{table}[!htbp]
+\centering
+\caption{Hyperparameters selected on development data. TPS smoothing is $\lambda$ on unit-scaled coordinates.}\label{tab:hyper}
+\scriptsize
+\begin{tabularx}{\textwidth}{lLL}
+\toprule
+Method & 1\,m lidar & Jacksboro 3 arc-second\\
+\midrule
+\input{tables/table_hyper.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Observation error and ablation}
+Gaussian error was added to the sample heights (never to the validation heights) at the middle density (400 lidar, 200 coarse points), for the random and feature designs and three seeds: $\sigma=0$, 0.02, 0.05 and 0.10\,m on lidar (RTK-GNSS to rough detail survey), plus 1\% of points offset by 1\,m on top of $\sigma=0.02$\,m, and 0, 2, 5, 10 and 20\,m on the coarse surface. At each level the smoothing-type parameters (TPS $\lambda$, RST smoothing, minimum leaf size and minimum child samples) were re-tuned on the development windows, with the noise-free choice as a candidate; TPS-GCV, kriging and the Gaussian process estimate their smoothing from each sample.
+
+The ablation trained RFSI at 400 points on every lidar test window and design with three seeds (216 runs) and eleven feature sets: the original three groups, the original plus each added group, the full set, and the full set minus each group.
+
+\subsection{Sensitivity analyses}\label{sec:sens-methods}
+Further analyses, added after the main results, test whether the comparison depends on how methods were set up. First, because OK and UK fix the variogram family and anisotropy per resolution, we added ordinary kriging fitted by maximum likelihood (OK-ML) and universal kriging with linear drift fitted by restricted maximum likelihood (UK-REML; \citealp{Kitanidis1983}). For every run both estimate range, nugget share, anisotropy angle and ratio (1 to 8), choose the family (exponential or Mat\'ern $\nu=3/2$) by likelihood and profile out the sill, using at most 800 points for estimation and all points, with the nugget treated as measurement error, for prediction. Second, every configuration already evaluated in the development search was scored separately at each density, the best per density was kept, and every tuned method was rerun on the test runs. Third, RFSI-res and LGBM-res were tuned for each sample, choosing among their six best development configurations by four-fold spatial cross-validation on the sample itself (k-means blocks; RFSI-res-CV, LGBM-res-CV). Fourth, the trees were given the reference as their base: RFSI and LightGBM predicted the residual from a TPS-GCV surface cross-fitted on the sample with five folds, so that training residuals were out-of-fold (RFSI-tps, LGBM-tps), and a forest received the TPS-GCV prediction as an extra feature (RFSI-stack). All used the same samples and validation nodes as the main comparison and left the reference methods unchanged.
+
+\subsection{Statistical analysis}\label{sec:stats}
+The window is the unit of inference, because runs on the same window share terrain. For each method and window, the mean over runs of $\log(\text{RMSE}_{\text{method}}/\text{RMSE}_{\text{reference}})$ was computed; its mean over windows, exponentiated, is the geometric-mean RMSE ratio to the reference, with a 95\% interval from a cluster bootstrap over windows (2000 resamples; \citealp{FieldWelsh2007}) and, as a check on the nesting of windows in landscapes, a two-stage bootstrap over landscapes and windows. Each method was compared with the reference by a Wilcoxon signed-rank test on the window-level log ratios \citep{Wilcoxon1945}, with Holm's correction \citep{Holm1979} within the classical and the machine-learning group of the main comparison, and within each set of methods added by an amendment, with the matched-pairs rank-biserial correlation as effect size \citep{Kerby2014}; contrasts by density, design, landscape and noise level are descriptive. Because the 18 lidar windows come from only six landscapes, an exact sign test over landscape means was added. A non-significant difference is not equivalence, so methods close to the reference were also judged by whether the 90\% bootstrap interval of their ratio lay within $\pm5\%$, the two one-sided tests logic of \citet{Lakens2017}. With nine coarse windows the smallest attainable two-sided $p$ is 0.0039 before correction, so the coarse tests are reported but read descriptively.
+
+For terrain, the statistic was the between-landscape sum of squares of the window-level log ratios, summed over methods, with a null distribution from 10\,000 permutations of the landscape labels across the 18 lidar windows; it detects differences in the size of the ratios between landscapes, not rank reversal as such. The two resolutions differ in reference method and data source, so the effect of resolution is described, not tested. The protocol named a linear mixed model of $\log$ RMSE$_z$ (fixed effects for method, design, centred $\log n$, resolution and the interactions of method with the other three; random intercepts for regions and windows within regions) as the primary analysis. Because its likelihood-ratio tests treat hundreds of runs per window as independent, we report it only as a secondary check of the adjusted ratios, a departure from the protocol.
+
+\subsection{Implementation and amendments}
+All methods were implemented in Python with NumPy, SciPy, scikit-learn, LightGBM, MetPy (natural neighbour) and statsmodels; for natural neighbour only, exactly collinear profile points were perturbed by at most $10^{-5}$ of the window size. Runs used an 8-vCPU cloud machine with one thread per run. The protocol was written before the first interpolation and amended four times. The first amendment, before any run, enlarged the Swiss and Dutch source blocks (Section~\ref{sec:data}). The second, after the first complete test results, corrected an error in which the TPS smoothing had been scaled by the variance of the sample heights, re-tuned the TPS, and added TPS-GCV, RFSI-res and LGBM-res, run on every test run and noise level; it also corrected the random effects of the mixed model and added the window-level permutation tests. The third and fourth added the sensitivity analyses of Section~\ref{sec:sens-methods}. All additions are post-hoc. The comparison as specified before the second amendment (original method set, original TPS as reference) gave the same conclusions: Gaussian process 0.995 (0.949--1.036) and tree ensembles 1.36--1.83 on lidar. Other departures from the protocol are stated where they arise; in addition, the curvature smoothing was set in cells (3\,m) rather than 5\,m, kriging range and nugget were fitted per sample rather than tuned, and LightGBM used early stopping within 2000 rounds rather than a tuned number of rounds.
+
+\section{Results}\label{sec:results}
+
+No method failed in any of the 10\,368 lidar method-runs or 11\,520 coarse method-runs.
+
+\subsection{Machine learning against the reference}
+Table~\ref{tab:main} and Fig.~\ref{fig:forest} give the main comparison. On the lidar terrain no learner was more accurate than TPS-GCV. The Gaussian process came closest, with a geometric-mean RMSE ratio of 1.013 (95\% interval 0.987--1.038); it beat TPS-GCV in 37\% of runs and 5 of 18 windows, and the difference was not significant (Holm $p=0.14$, rank-biserial 0.40). The six tree-based learners had 38--87\% higher RMSE: RFSI-res 1.376, RFSI-RK 1.383, LGBM-res 1.423, RFSI 1.553, LightGBM 1.569 and RF-XY 1.869 (all Holm $p<0.001$, rank-biserial 0.91--0.93). The residual target improved RFSI from 1.553 to 1.376 and LightGBM from 1.569 to 1.423, bringing RFSI level with the kriged-residual hybrid. Among classical methods the tuned TPS was indistinguishable from TPS-GCV (1.013, 0.998--1.030), OK was 5.5\% behind (1.055, 1.011--1.106; Holm $p=0.12$), and UK, TIN, natural neighbour and RST were 12--24\% behind.
+
+On the coarse surface the pattern was the same but compressed. RST was marginally ahead of the tuned TPS (0.985, 0.968--1.000; Holm $p=0.30$), the Gaussian process was close (1.021, 0.999--1.041), and the tree learners had 8--34\% higher RMSE (all Holm $p=0.027$, close to the attainable floor). The residual target helped most here: RFSI-res and LGBM-res reached 1.081 and 1.088, against 1.177 and 1.278 on absolute height. Mean interior RMSE$_z$ of the reference was 0.98\,m on lidar and 41.6\,m on the coarse tiles. The mixed model, which evaluates one design at the centred density, gave the same broad picture on lidar (TPS-GCV 0.964, Gaussian process 0.967, OK 1.017, RFSI-RK 1.278, RFSI-res 1.325 relative to the tuned TPS) but placed several smooth methods slightly ahead of the tuned TPS on the coarse surface (0.965--0.998).
+
+\begin{table}[!htbp]
+\centering
+\caption{Accuracy against the reference (lidar: TPS-GCV; coarse: tuned TPS). Mean: mean interior RMSE$_z$ (m) over all test runs. Ratio: geometric-mean RMSE ratio to the reference over windows with 95\% cluster-bootstrap interval. Win: share of runs in which the method beat the reference. $p$: Holm-adjusted Wilcoxon signed-rank test on window-level log ratios (18 lidar, 9 coarse windows), adjusted within the classical and within the machine-learning group. TPS-GCV, the corrected TPS, RFSI-res and LGBM-res were added under amendment A2.}\label{tab:main}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{l rlrr rlrr}
+\toprule
+ & \multicolumn{4}{c}{1\,m lidar (648 runs)} & \multicolumn{4}{c}{Jacksboro 3 arc-second (720 runs)}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Method & Mean & Ratio [95\% CI] & Win & $p$ & Mean & Ratio [95\% CI] & Win & $p$\\
+\midrule
+\input{tables/table_main.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig3_ratio_to_reference.pdf}
+\caption{Geometric-mean RMSE ratio of each method to the reference (lidar: TPS-GCV; coarse: tuned TPS) over test windows (18 lidar, 9 coarse), with 95\% cluster-bootstrap intervals. Values below 1 favour the method. Log scale.}\label{fig:forest}
+\end{figure}
+
+The tree learners were also biased low on lidar, with mean signed errors from $-0.07$\,m (RFSI-res) to $-0.34$\,m (LightGBM), against at most $\pm0.003$\,m for the two splines and the Gaussian process (Appendix Table~\ref{tab:secondary}); the bias was largest for RFSI, RFSI-RK and LightGBM, which predict absolute height. The secondary outcomes led to the same conclusions for the tree learners; on MAE the Gaussian process was 4.7\% behind TPS-GCV.
+
+\subsection{Density and design}
+Fig.~\ref{fig:density} shows the ratio by density. On lidar the Gaussian process was level with TPS-GCV at 100 points (1.000) and slightly behind at 400 and 1600 (1.014, 1.026), while the median interior RMSE$_z$ of TPS-GCV fell from 0.460\,m to 0.347\,m and 0.217\,m. The ratio of RST rose from 1.12 to 1.46 and that of UK from 1.07 to 1.20. The tree learners stayed 34--88\% behind at every density; only LightGBM on absolute height improved clearly (1.69 to 1.43). On the coarse surface the Gaussian process, IDW, natural neighbour, TIN and the residual learners were level with the TPS at 50 points (0.98--1.01) and fell behind as points were added; RST stayed within 3.5\% throughout.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig4_density.pdf}
+\caption{RMSE ratio to the reference against the number of survey points per window, with 95\% cluster-bootstrap intervals over windows.}\label{fig:density}
+\end{figure}
+
+Table~\ref{tab:design} gives the ratios by design. On lidar, profiles were hardest for learners that predict from neighbour heights: RFSI-RK had 60\% and LightGBM 91\% higher RMSE than the reference on profiles, against 28\% and 43\% on random samples. The Gaussian process was slightly ahead of TPS-GCV on random samples (0.97) and behind on grid and profile samples (1.04--1.05).
+
+\begin{table}[!htbp]
+\centering
+\caption{RMSE ratio to the reference by sampling design (geometric mean over test windows).}\label{tab:design}
+\footnotesize
+\begin{tabular}{llcccc}
+\toprule
+Data & Method & Random & Grid & Profile & Feature\\
+\midrule
+\input{tables/table_design.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Terrain and resolution}
+The size of the ratios differed between landscapes (permutation test, $p<0.001$, the smallest attainable value being $1/10\,001$; Fig.~\ref{fig:terrain}). In the flat, rolling, urban, mountainous and alpine windows no method beat TPS-GCV by more than 1.1\%, and the tree learners had 19--270\% higher RMSE, most in the mountainous windows. In the lowland windows the reference lost ground: RF-XY was 14\% ahead, the Gaussian process 9\%, the other tree learners 5--8\%, natural neighbour 5\%, OK, UK and TIN 1--2\% and IDW and RST about 0.5\%, while the tuned TPS was 10\% behind; median RMSE$_z$ was 0.088\,m for TPS-GCV and 0.084\,m for the Gaussian process. Every tree learner was behind TPS-GCV in five of six landscapes (sign test $p=0.22$), so window-level significance rests on these six landscapes. Without the lowland, the Gaussian process ratio was 1.036 (1.022--1.049) and the tree learners' 1.49--2.18. The two-stage bootstrap changed no conclusion: Gaussian process 0.963--1.050, OK 0.992--1.146, tree learners all above 1.11 at the lower bound.
+
+Between resolutions, the tree learners lost much less ground on the smooth coarse surface than on lidar, and RST did relatively better there; this contrast is descriptive.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig5_terrain.pdf}
+\caption{RMSE ratio to TPS-GCV by lidar landscape (geometric mean over the three test windows of each landscape). Blue: better than the reference; red: worse.}\label{fig:terrain}
+\end{figure}
+
+\subsection{Observation error}
+Fig.~\ref{fig:noise} shows the effect of observation error. On lidar (400 points, random and curvature-weighted designs) the Gaussian process stayed within 1\% of TPS-GCV at every level (0.990 at $\sigma=0.02$\,m, 1.007 at $\sigma=0.10$\,m) and was 2.9\% ahead in the blunder scenario. The tuned TPS, whose re-selected $\lambda$ stayed at $4\times10^{-5}$, slipped from a ratio of 1.03 to 1.13 as error grew: a smoothing chosen once loses to one chosen for each sample. The tree learners remained 24--88\% behind. On the coarse surface the smooth methods converged at large error; at $\sigma=20$\,m the Gaussian process and RST were 2--3\% ahead of the tuned TPS and the residual learners 5--6\% behind.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig6_noise.pdf}
+\caption{RMSE ratio to the reference under Gaussian observation error, with smoothing parameters re-tuned at each level on development windows. Lidar: 400 points; coarse: 200 points; random and curvature-weighted designs, three seeds. Open symbols (lidar): 1\% of points offset by 1\,m on top of $\sigma=0.02$\,m. Bars: 95\% cluster-bootstrap intervals.}\label{fig:noise}
+\end{figure}
+
+\subsection{What carries RFSI}
+Fig.~\ref{fig:ablation} summarises the ablation. Relative to the original features, adding the local IDW estimate lowered RMSE by 6.5\% (0.935, 0.924--0.948) and adding the plane features by 2.6\%, while the neighbour offsets raised it by 1.5\% (1.015, 1.008--1.021). The full set reached 0.935 and the full set without offsets 0.920, the best variant. Dropping the IDW estimate from the full set gave 0.991 and dropping the neighbour heights 1.107. Even the best variant left RFSI far behind the splines.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.6\textwidth]{fig7_ablation.pdf}
+\caption{RFSI feature ablation on lidar test windows at 400 points (216 runs). Ratio of RMSE to RFSI with the original three feature groups (coordinates, neighbour heights, neighbour distances); 95\% cluster-bootstrap intervals over windows.}\label{fig:ablation}
+\end{figure}
+
+\subsection{Sensitivity to the set-up of the methods}
+Kriging with every covariance parameter estimated for the run closed the gap left by OK and UK (Table~\ref{tab:sens}). On lidar UK-REML had a ratio of 0.982 (0.945--1.017) to TPS-GCV and OK-ML 0.987 (0.950--1.021), against 1.055 for OK and 1.124 for UK; neither differed significantly from TPS-GCV (Holm-adjusted $p=1.0$; ahead in 9 and 8 of 18 windows), and both were equivalent to it within $\pm5\%$ (90\% intervals 0.951--1.011 and 0.956--1.017). Their advantage came from sparse samples and the lowland: at 100 points OK-ML had a ratio of 0.973 (0.949--0.995), at 400 points both were at 0.970--0.973 with intervals including 1, whereas without the lowland windows both were slightly behind TPS-GCV (UK-REML 1.014, OK-ML 1.018). On the coarse surface both were 1.2--1.5\% behind the tuned TPS. The likelihood chose the Mat\'ern 3/2 family in 77--86\% of runs.
+
+Density-specific tuning changed little. On lidar the learners' ratios stayed within 3\% of their pooled-tuning values (RFSI-res 1.395, LGBM-res 1.452); the one clear gain was RST, from 1.240 to 1.105, and on the coarse surface no method moved by more than 2.1\%. Per-sample tuning did not help the learners either: RFSI-res-CV and LGBM-res-CV reached 1.395 (1.224--1.583) and 1.442 on lidar and 1.086 and 1.094 on the coarse surface, close to the pooled-tuning RFSI-res and LGBM-res. Trees that corrected the spline came within 1\% of it but not ahead: RFSI-tps 1.007 (0.997--1.016) was level with it and LGBM-tps 1.010 (1.003--1.017) slightly but significantly behind on lidar (Holm $p=0.12$ and 0.018), 0.992--0.996 at 1600 points with intervals including 1, and 1.032--1.033 on the coarse surface. They were behind the spline in five of six landscapes and ahead only in the lowland. Giving the forest the spline prediction as a feature was worse (RFSI-stack 1.442 on lidar, 1.153 coarse).
+
+\begin{table}[H]
+\centering
+\caption{Sensitivity analyses: geometric-mean RMSE ratio to the reference (TPS-GCV on lidar, tuned TPS on the coarse surface) with 95\% window-bootstrap intervals. OK-ML and UK-REML have no tuned hyperparameters; the learners tuned for each sample or built on the spline are compared without density-specific variants. Under density-specific tuning the coarse reference is the TPS tuned for that density.}\label{tab:sens}
+\scriptsize
+\begin{tabularx}{\textwidth}{lLLLL}
+\toprule
+ & \multicolumn{2}{c}{1\,m lidar} & \multicolumn{2}{c}{Jacksboro 3 arc-second}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Method & Pooled tuning & Density-specific & Pooled tuning & Density-specific\\
+\midrule
+\input{tables/table_sensitivity.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Computational cost}
+At 1600 points the median single-thread time to fit and predict 20\,000 nodes was 0.6\,s for the tuned TPS, 1.8\,s for TPS-GCV, 2.0\,s for LGBM-res, 4.2\,s for OK, 5.7\,s for RFSI-res, 6.7\,s for RST, 15.6\,s for RFSI, 20.2\,s for RFSI-RK and 40.7\,s for the Gaussian process (Fig.~\ref{fig:cost}), about 23 times the cost of TPS-GCV for no gain in accuracy.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.6\textwidth]{fig8_cost.pdf}
+\caption{Accuracy against cost on the lidar windows at 1600 points: geometric-mean RMSE ratio to TPS-GCV against median single-thread fit-and-predict time for 20\,000 nodes.}\label{fig:cost}
+\end{figure}
+
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Why the tree learners fall behind}
+Bare-earth terrain sampled at survey densities is smooth with sharp features in a few places. A tree ensemble predicts a weighted average of training targets, so its surface is piecewise constant and cannot extrapolate a slope beyond the values it has seen. Accordingly, RFSI, RFSI-RK and LightGBM, which predict absolute height, were biased low by 0.24--0.34\,m on lidar, because in steep windows the extremes of the surface lie between samples. A smooth base surface removed most of that bias and a quarter to a third of the excess error, and the most useful added feature in the ablation was the IDW estimate, itself an interpolation. When the base was the spline itself, the trees had almost nothing left to learn, plausibly because the residuals of a good spline at survey density are close to noise. Offsets added noise at these sample sizes, and the coordinates-only forest was the worst learner in five of six landscapes, as \citet{Meyer2019} warn. The gains of RFSI on precipitation and temperature \citep{Sekulic2020} did not carry over to bare-earth height, plausibly because those fields are rougher and less dominated by a smooth trend.
+
+\subsection{Splines, kriging and the Gaussian process}
+The Gaussian process is a kriging predictor with a covariance fitted by marginal likelihood, and the thin-plate spline one with a fixed generalised covariance \citep{Dubrule1984,HutchinsonGessler1994}, so their closeness is expected. The more useful result concerns smoothing. Both set their smoothing from each sample and stayed within about 1\% of each other under Gaussian observation error, whereas a spline with one $\lambda$ tuned on development data fell behind as error grew, plausibly because the tuning favoured the steep, high-error windows that dominate the mean. Kriging follows the same rule: with one family and anisotropy per resolution and least-squares fitting, OK was 5.5\% and UK 12\% behind, but with every covariance parameter estimated per sample both came within 2\% of the spline and led it at 100 points and in the lowland. Much of their deficit came from the set-up.
+
+\subsection{The lowland exception}
+In the Dutch lowland windows most methods, learners included, beat the reference. Their 1--2\,m of relief is dominated by narrow ditches and field edges (Fig.~\ref{fig:windows}), near which a thin-plate spline can overshoot while local averaging does not. The gains were only 1.0--8.4\,mm of median RMSE, close to the accuracy of the reference product, from three windows of one polder; still, on near-flat ground cut by man-made breaks a smoothing local method can be preferable to a spline.
+
+\subsection{Relation to earlier comparisons}
+The classical ranking agrees with earlier work: splines led, IDW and NN trailed \citep{Aguilar2005,Erdogan2009,Habib2020}, and the best method changed with landform \citep{Chaplot2006}, which argues for reporting DTM accuracy by terrain type \citep{Chen2022}. The negative result for tree learners differs from studies that found random forests competitive \citep{Hengl2018,Sekulic2020}, probably because here the target was bare-earth height without covariates, the classical baselines received the same search budget, and accuracy was measured on held-out windows.
+
+\subsection{Practical guidance}
+For a DTM made from 100 to 1600 survey points per 25\,ha with no covariates, the evidence supports three recommendations. A thin-plate spline with linear drift and GCV smoothing is a strong default: it needs no tuning data, runs in seconds, and no method was significantly more accurate on lidar terrain. Kriging with covariance estimated by likelihood for each sample is equivalent, may suit very sparse samples and gives a variance map, at a higher cost; a Gaussian process adds cost without accuracy. Tree ensembles should not be used as general-purpose DTM interpolators; even as a correction to the spline they added cost but no accuracy. Accuracy should be assessed at points kept away from the sample and reported by terrain type.
+
+\subsection{Limitations and threats to validity}
+\emph{External validity.} Six landscapes with three test windows each show that terrain matters but do not estimate each landscape's effect precisely, and each landscape is tied to one source product and processing chain. The densities tested (one point per 156--2500\,m$^2$) match reconnaissance or check-point surveys, and breakline-constrained triangulation was not tested.
+
+\emph{Construct validity.} The reference DTMs are themselves interpolated products with their own errors \citep{StokerMiller2022}; in the urban windows they include ground filled under buildings, and on the flattest windows errors below about 0.1\,m approach their accuracy. Sample heights were read from the same surfaces, and observation error was added as independent Gaussian noise, whereas real survey points carry spatially correlated and ground-definition error; the experiment tests interpolation, not the full survey process. RMSE$_z$ measures height accuracy, not the accuracy of slope, curvature, drainage or volumes, which can rank methods differently \citep{Chen2022}. The feature design uses the reference curvature, which a surveyor does not know in advance.
+
+\emph{Internal validity.} The TPS smoothing error was corrected after the first test results, and the corrected TPS, TPS-GCV, the residual learners and the sensitivity analyses are post-hoc additions, run with the same samples and validation nodes; no other method was changed, and the pre-specified comparison gave the same conclusions. In the main comparison the search budget was equal but its use was not, since TPS-GCV, the Gaussian process and the likelihood kriging adapt to each sample while the tree learners received one hyperparameter set per resolution; per-sample and density-specific tuning of the learners did not change their deficit. The extension rule gave four family--resolution combinations 40 instead of 20 configurations. The coarse surface has undocumented provenance and a different reference from the lidar comparison.
+
+\emph{Conclusion validity.} Inference rests on 18 lidar windows from six landscapes and 9 coarse windows. The tree learners were behind in five of six landscapes, which is not significant at landscape level, so their deficit is established for these landscapes rather than for terrain in general. The equivalence to TPS-GCV is shown at a $\pm5\%$ margin; at $\pm4\%$ it holds for the Gaussian process but not for the likelihood kriging.
+
+\section{Conclusions}\label{sec:conclusions}
+
+On real lidar bare-earth terrain from six landscapes, and on a coarse elevation surface, no tree ensemble or Gaussian process built a more accurate DTM from sparse survey points than the best thin-plate spline (smoothing chosen by generalised cross-validation on lidar, tuned on the coarse surface), when all methods received the same search budget and were tested on held-out windows. A Gaussian process and kriging with likelihood-estimated covariance were equivalent to the spline within $\pm5\%$, the Gaussian process at about 23 times its computing cost at 1600 points. The tree ensembles had 38--87\% higher RMSE on lidar and were behind in five of six landscapes; a residual target narrowed the gap by a quarter to a third, tuning for each density or each sample did not narrow it, and trees that corrected the spline came within 1\% of it on lidar without beating it. Only on near-flat lowland with ditches did most local methods lead the spline, by a few millimetres. The reference spline, the residual learners and the sensitivity analyses are post-hoc additions. Future work should test derivative accuracy, breakline-constrained surveys and learners pre-trained on dense terrain from the same region; the released benchmark allows such tests under the same protocol.
+
+\sloppy
+\section*{Computer code availability}
+Name of code: dtm-interpolation-benchmark. Developer and contact: Sundoss AlMahadeen, sundoss.radi@mutah.edu.jo. Year first available: 2026. Hardware: any 64-bit computer; runs reported here used an 8-vCPU cloud machine. Software: Python 3.12 with NumPy, SciPy, scikit-learn, LightGBM, MetPy, pandas and statsmodels (versions in \texttt{requirements\_v2.txt}). Licence: MIT for the code; the terrain windows keep the licences of their source products (see Data availability). Access: \url{https://huggingface.co/datasets/GhaythMahadin/Sundoss-Paper}. The repository contains the source code, the protocol with its four amendments, the configuration, unit tests, the extracted terrain windows with checksums, all tuning and run-level results, and the scripts that regenerate every table and figure. The study is reproduced by \texttt{scripts/run\_v2.py}, \texttt{scripts/run\_v2\_a2.py}, \texttt{scripts/run\_v2\_a3.py} and \texttt{scripts/run\_v2\_a4.py} for each resolution, followed by \texttt{scripts/stats\_v2.py}, \texttt{scripts/figures\_v2.py} and \texttt{scripts/build\_latex.py}.
+
+\section*{Data availability}
+The lidar data are public: USGS 3DEP 1\,m DEM tiles (public domain), swissALTI3D (Federal Office of Topography swisstopo, open data) and AHN (Actueel Hoogtebestand Nederland, open data). The source URL, coordinates and SHA-256 checksum of every window, and the extracted windows, are in the code repository. The coarse surface is the file \texttt{jacksboro\_fault\_dem.npz} distributed with matplotlib.
+
+\section*{CRediT authorship contribution statement}
+\textbf{Sundoss AlMahadeen:} Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Writing -- original draft, Writing -- review \& editing, Visualization.
+
+\section*{Declaration of competing interest}
+The author declares that she has no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Funding}
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+During the preparation of this work, the author used Claude (Anthropic) in order to correct grammar and typographical errors and improve the overall clarity and readability of the English text. After using this tool, the author reviewed and edited the content as needed and takes full responsibility for the content of the published article.
+
+\appendix
+\section{Secondary outcomes}
+Table~\ref{tab:secondary} gives the secondary outcomes for every method at both resolutions.
+
+\begin{table}[H]
+\centering
+\caption{Secondary outcomes. Geometric-mean ratio to the reference over test windows for RMSE$_z$ over all drawn nodes (All), mean absolute error (MAE) and 95th percentile of absolute error (P95) at interior nodes; ME: mean signed error at interior nodes (m), averaged over runs.}\label{tab:secondary}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{l cccr cccr}
+\toprule
+ & \multicolumn{4}{c}{1\,m lidar} & \multicolumn{4}{c}{Jacksboro 3 arc-second}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Method & All & MAE & P95 & ME & All & MAE & P95 & ME\\
+\midrule
+\input{tables/table_secondary.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{elsarticle-harv}
+\bibliography{references}
+
+\end{document}
