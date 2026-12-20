@@ -2,7 +2,13 @@ cff-version: 1.2.0
 message: "If you use this benchmark, please cite it as below."
 title: "DTM interpolation benchmark: machine-learning and classical interpolators on lidar terrain"
 type: software
+doi: "10.5281/zenodo.25459337"
+repository-code: "https://github.com/SUNDOSS88/dtm-interpolation-benchmark"
 license: MIT
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25459337"
+    description: "Archived release v1.0.0"
 authors:
   - family-names: AlMahadeen
     given-names: Sundoss
